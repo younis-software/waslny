@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اختبار نظام البائعين - EnergyDrop</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: #f8fafc; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        
+        h1 { color: #15803d; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #15803d; }
+        
+        .test-section { background: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .test-section h2 { color: #1e293b; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #374151; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; }
+        .form-group input:focus { outline: none; border-color: #15803d; }
+        
+        button { padding: 12px 24px; background: #15803d; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        button:hover { background: #14532d; }
+        button:disabled { background: #9ca3af; cursor: not-allowed; }
+        
+        .result { margin-top: 15px; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+        .result.success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .result.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        .result.info { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+        
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-secondary { background: #64748b; }
+        .btn-secondary:hover { background: #475569; }
+        
+        .status-indicator { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+        .status-indicator.online { background: #22c55e; }
+        .status-indicator.offline { background: #ef4444; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; font-weight: 600; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 اختبار نظام البائعين - EnergyDrop</h1>
+        
+        <div class="grid">
+            <!-- Test 1: Vendor Registration -->
+            <div class="test-section">
+                <h2>1. تسجيل بائع جديد</h2>
+                <form id="vendorRegisterForm">
+                    <div class="form-group">
+                        <label>اسم المستخدم</label>
+                        <input type="text" id="regUsername" placeholder="أدخل اسم المستخدم" required>
+                    </div>
+                    <div class="form-group">
+                        <label>اسم الشركة</label>
+                        <input type="text" id="regCompanyName" placeholder="أدخل اسم الشركة" required>
+                    </div>
+                    <div class="form-group">
+                        <label>رقم الهاتف</label>
+                        <input type="tel" id="regPhone" placeholder="05xxxxxxxx" required>
+                    </div>
+                    <div class="form-group">
+                        <label>البريد الإلكتروني</label>
+                        <input type="email" id="regEmail" placeholder="أدخل البريد الإلكتروني" required>
+                    </div>
+                    <div class="form-group">
+                        <label>نوع الخدمة</label>
+                        <select id="regServiceType" required>
+                            <option value="">اختر نوع الخدمة</option>
+                            <option value="غاز">غاز</option>
+                            <option value="وقود">وقود</option>
+                            <option value="صهاريج">صهاريج</option>
+                            <option value="مياه">مياه</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>المنطقة</label>
+                        <input type="text" id="regArea" placeholder="أدخل المنطقة" required>
+                    </div>
+                    <div class="form-group">
+                        <label>نوع المركبة</label>
+                        <select id="regVehicleType">
+                            <option value="tanker">صهاريج</option>
+                            <option value="botels">قوارير</option>
+                            <option value="both">كلاهما</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>رقم الرخصة</label>
+                        <input type="text" id="regLicense" placeholder="أدخل رقم الرخصة">
+                    </div>
+                    <div class="form-group">
+                        <label>كلمة المرور</label>
+                        <input type="password" id="regPassword" placeholder="أدخل كلمة المرور" required>
+                    </div>
+                    <button type="submit">تسجيل</button>
+                </form>
+                <div id="registerResult" class="result" style="display:none;"></div>
+            </div>
+            
+            <!-- Test 2: Vendor Login -->
+            <div class="test-section">
+                <h2>2. تسجيل دخول البائع</h2>
+                <form id="vendorLoginForm">
+                    <div class="form-group">
+                        <label>البريد الإلكتروني</label>
+                        <input type="email" id="loginEmail" placeholder="أدخل البريد الإلكتروني" required>
+                    </div>
+                    <div class="form-group">
+                        <label>كلمة المرور</label>
+                        <input type="password" id="loginPassword" placeholder="أدخل كلمة المرور" required>
+                    </div>
+                    <button type="submit">تسجيل الدخول</button>
+                </form>
+                <div id="loginResult" class="result" style="display:none;"></div>
+            </div>
+            
+            <!-- Test 3: Check Server Status -->
+            <div class="test-section">
+                <h2>3. حالة السيرفر</h2>
+                <div class="btn-group">
+                    <button onclick="checkServerStatus()">فحص الحالة</button>
+                </div>
+                <div id="serverStatus" class="result" style="display:none;"></div>
+            </div>
+            
+            <!-- Test 4: Admin Verify Vendor -->
+            <div class="test-section">
+                <h2>4. تحكم الأدمن</h2>
+                <div class="form-group">
+                    <label>اسم المستخدم للأدمن</label>
+                    <input type="text" id="adminUsername" value="admin114">
+                </div>
+                <div class="form-group">
+                    <label>كلمة مرور الأدمن</label>
+                    <input type="password" id="adminPassword" value="younis&mohammed04">
+                </div>
+                <div class="btn-group">
+                    <button onclick="adminLogin()">تسجيل دخول الأدمن</button>
+                    <button onclick="getVendors()" class="btn-secondary">جلب البائعين</button>
+                </div>
+                <div id="adminResult" class="result" style="display:none;"></div>
+            </div>
+        </div>
+        
+        <!-- Test 5: List of Registered Vendors -->
+        <div class="test-section">
+            <h2>5. قائمة البائعين</h2>
+            <button onclick="getAllVendors()" style="margin-bottom: 15px;">تحديث القائمة</button>
+            <table id="vendorsTable">
+                <thead>
+                    <tr>
+                        <th>الاسم</th>
+                        <th>الشركة</th>
+                        <th>البريد الإلكتروني</th>
+                        <th>رقم الهاتف</th>
+                        <th>نوع الخدمة</th>
+                        <th>المنطقة</th>
+                        <th>مفعل</th>
+                        <th>محقق</th>
+                        <th>إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody id="vendorsList">
+                    <tr><td colspan="9" style="text-align:center;">جاري التحميل...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5003/api';
+        let adminToken = null;
+        let vendorToken = null;
+        
+        // Test 1: Vendor Registration
+        document.getElementById('vendorRegisterForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const resultDiv = document.getElementById('registerResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = 'جاري الإرسال...';
+            
+            const vendorData = {
+                username: document.getElementById('regUsername').value,
+                companyName: document.getElementById('regCompanyName').value,
+                phoneNumber: document.getElementById('regPhone').value,
+                email: document.getElementById('regEmail').value,
+                serviceType: document.getElementById('regServiceType').value,
+                vehicleType: document.getElementById('regVehicleType').value,
+                licenseNumber: document.getElementById('regLicense').value,
+                area: document.getElementById('regArea').value,
+                password: document.getElementById('regPassword').value
+            };
+            
+            console.log('Sending vendor data:', vendorData);
+            
+            try {
+                const res = await fetch(`${API_BASE}/vendor/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(vendorData)
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = '✓ تم التسجيل بنجاح!\n' + JSON.stringify(data, null, 2);
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '✗ خطأ: ' + (data.message || 'حدث خطأ');
+                }
+            } catch(err) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '✗ خطأ في الاتصال: ' + err.message;
+            }
+        });
+        
+        // Test 2: Vendor Login
+        document.getElementById('vendorLoginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = 'جاري تسجيل الدخول...';
+            
+            const credentials = {
+                email: document.getElementById('loginEmail').value,
+                password: document.getElementById('loginPassword').value
+            };
+            
+            try {
+                const res = await fetch(`${API_BASE}/vendor/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(credentials)
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    vendorToken = data.token;
+                    localStorage.setItem('vendorToken', data.token);
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = '✓ تم تسجيل الدخول بنجاح!\nToken: ' + data.token.substring(0, 30) + '...\n' + JSON.stringify(data.vendor, null, 2);
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '✗ خطأ: ' + (data.message || 'فشل تسجيل الدخول');
+                }
+            } catch(err) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '✗ خطأ في الاتصال: ' + err.message;
+            }
+        });
+        
+        // Test 3: Check Server Status
+        async function checkServerStatus() {
+            const resultDiv = document.getElementById('serverStatus');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = 'جاري فحص السيرفر...';
+            
+            try {
+                const res = await fetch(`${API_BASE.replace('/api', '')}/api/users`);
+                resultDiv.className = 'result success';
+                resultDiv.innerHTML = '<span class="status-indicator online"></span>✓ السيرفر يعمل بشكل صحيح!<br>Status: ' + res.status + ' ' + res.statusText;
+            } catch(err) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = '<span class="status-indicator offline"></span>✗ السيرفر لا يستجيب: ' + err.message;
+            }
+        }
+        
+        // Test 4: Admin Login
+        async function adminLogin() {
+            const resultDiv = document.getElementById('adminResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = 'جاري تسجيل دخول الأدمن...';
+            
+            const credentials = {
+                username: document.getElementById('adminUsername').value,
+                password: document.getElementById('adminPassword').value
+            };
+            
+            try {
+                const res = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(credentials)
+                });
+                const data = await res.json();
+                
+                if (data.success && data.user.role === 'admin') {
+                    adminToken = data.token;
+                    localStorage.setItem('adminToken', data.token);
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = '✓ تم تسجيل دخول الأدمن بنجاح!\nToken: ' + data.token.substring(0, 30) + '...';
+                    getVendors();
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '✗ فشل تسجيل الدخول: ' + (data.message || 'ليس لديك صلاحية الأدمن');
+                }
+            } catch(err) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '✗ خطأ في الاتصال: ' + err.message;
+            }
+        }
+        
+        // Get Vendors for Admin
+        async function getVendors() {
+            const resultDiv = document.getElementById('adminResult');
+            
+            if (!adminToken) {
+                resultDiv.style.display = 'block';
+                resultDiv.className = 'result error';
+                resultDiv.textContent = 'يرجى تسجيل دخول الأدمن أولاً';
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/admin/vendors`, {
+                    headers: { 'Authorization': `Bearer ${adminToken}` }
+                });
+                const data = await res.json();
+                
+                if (data.success || Array.isArray(data)) {
+                    const vendors = data.vendors || data;
+                    resultDiv.className = 'result success';
+                    resultDiv.textContent = `✓ تم جلب ${vendors.length} بائع`;
+                    renderVendorsTable(vendors);
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.textContent = '✗ خطأ: ' + data.message;
+                }
+            } catch(err) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = '✗ خطأ في الاتصال: ' + err.message;
+            }
+        }
+        
+        // Get All Vendors (Public)
+        async function getAllVendors() {
+            const tbody = document.getElementById('vendorsList');
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">جاري التحميل...</td></tr>';
+            
+            try {
+                const res = await fetch(`${API_BASE}/vendors`);
+                const vendors = await res.json();
+                
+                if (Array.isArray(vendors) && vendors.length > 0) {
+                    renderVendorsTable(vendors);
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">لا يوجد بائعون مسجلون</td></tr>';
+                }
+            } catch(err) {
+                tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:red;">خطأ: ${err.message}</td></tr>`;
+            }
+        }
+        
+        // Render Vendors Table
+        function renderVendorsTable(vendors) {
+            const tbody = document.getElementById('vendorsList');
+            
+            if (!vendors || vendors.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">لا يوجد بائعون</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = vendors.map(v => `
+                <tr>
+                    <td>${v.username || '-'}</td>
+                    <td>${v.companyName || '-'}</td>
+                    <td>${v.email || '-'}</td>
+                    <td>${v.phoneNumber || '-'}</td>
+                    <td>${v.serviceType || '-'}</td>
+                    <td>${v.area || '-'}</td>
+                    <td>${v.isAvailable ? '✓' : '✗'}</td>
+                    <td>${v.isVerified ? '✓' : '✗'}</td>
+                    <td>
+                        ${adminToken ? `<button onclick="verifyVendor('${v._id}', true)" style="padding:5px 10px;margin:2px;">تفعيل</button>
+                        <button onclick="verifyVendor('${v._id}', false)" style="padding:5px 10px;margin:2px;background:#ef4444;">إلغاء</button>` : '-'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        // Verify Vendor (Admin)
+        async function verifyVendor(vendorId, isVerified) {
+            if (!adminToken) {
+                alert('يرجى تسجيل دخول الأدمن أولاً');
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/admin/verify-vendor/${vendorId}`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${adminToken}`
+                    },
+                    body: JSON.stringify({ isVerified })
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert(isVerified ? '✓ تم تفعيل البائع' : '✓ تم إلغاء تفعيل البائع');
+                    getVendors();
+                } else {
+                    alert('✗ خطأ: ' + data.message);
+                }
+            } catch(err) {
+                alert('✗ خطأ: ' + err.message);
+            }
+        }
+        
+        // Initial check
+        checkServerStatus();
+    </script>
+</body>
+</html>

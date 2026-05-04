@@ -1,0 +1,1050 @@
+# 🌐 EnergyDrop (وصلني) - Complete Technical Guide
+
+## Table of Contents
+1. [Project Overview](#project-overview)
+2. [System Architecture](#system-architecture)
+3. [Directory Structure](#directory-structure)
+4. [Backend Server Detailed Explanation](#backend-server-detailed-explanation)
+5. [API Endpoints Reference](#api-endpoints-reference)
+6. [Database Schemas](#database-schemas)
+7. [Frontend Structure](#frontend-structure)
+8. [Authentication Flow](#authentication-flow)
+9. [Features Explained](#features-explained)
+10. [How to Use Each Feature](#how-to-use-each-feature)
+11. [Setup and Installation](#setup-and-installation)
+12. [Troubleshooting](#troubleshooting)
+
+---
+
+## 1. Project Overview
+
+**EnergyDrop (وصلني)** is a complete web-based platform for delivering energy services (Gas, Fuel, Water, Tanker) to residential and commercial customers. It connects customers with verified vendors through a modern web application.
+
+### Key Features:
+- 📋 **User Registration & Login** with OTP verification (Email/WhatsApp)
+- 🔐 **Password Reset** with OTP verification
+- 🏪 **Vendor Registration** with admin approval system
+- 👨‍💼 **Admin Dashboard** for managing users, vendors, and orders
+- 📦 **Order Management** for all service types
+- 📊 **Reports & Statistics** generation
+- 📱 **WhatsApp Integration** for sending OTPs
+- 📧 **Email Integration** for notifications
+
+---
+
+## 2. System Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                        FRONTEND                                  │
+│  ┌─────────────────────────────────────────────────────────┐    │
+│  │  HTML Pages (index.html, login.html, register.html)    │    │
+│  │  CSS Styles (style.css, gas_style.css, etc.)           │    │
+│  │  JavaScript (api.js, script.js, gas.js)              │    │
+│  └─────────────────────────────────────────────────────────┘    │
+└───────────────────────────┬─────────────────────────────────────┘
+                            │ HTTP Requests (Port 5003)
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                         BACKEND                                  │
+│  ┌─────────────────────────────────────────────────────────┐    │
+│  │  Express.js Server (server.js / server_simple.js)      │    │
+│  │  - API Routes                                           │    │
+│  │  - Authentication Middleware                            │    │
+│  │  - WhatsApp Client (whatsapp-web.js)                   │    │
+│  │  - Nodemailer (Email)                                  │    │
+│  └─────────────────────────────────────────────────────────┘    │
+└───────────────────────────┬─────────────────────────────────────┘
+                            │ MongoDB Connection
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                      MONGODB ATLAS                               │
+│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │
+│  │  Users   │ │ Vendors  │ │  Orders  │ │Pending   │        │
+│  │          │ │          │ │          │ │Registrations│     │
+│  └──────────┘ └──────────┘ └──────────┘ └──────────┘        │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 3. Directory Structure
+
+```
+Gas/
+├── backend/                    # Backend Server
+│   ├── server.js              # Main server with all features
+│   ├── server_simple.js       # Simplified server (no WhatsApp)
+│   ├── Package.json           # Node.js dependencies
+│   ├── Procfile               # Deployment config
+│   └── Nod.Je/               # Portable Node.js
+│
+├── Frontend/                  # Frontend Files
+│   ├── Gas/                  # Main frontend directory
+│   │   ├── index.html        # Homepage
+│   │   ├── login.html        # Login page
+│   │   ├── register.html     # Registration page
+│   │   ├── dashboard.html    # User dashboard
+│   │   ├── vendor-login.html # Vendor login
+│   │   ├── vendor-register.html # Vendor registration
+│   │   ├── admin-login.html  # Admin login
+│   │   ├── admin-dashboard.html # Admin dashboard
+│   │   ├── gas.html          # Gas service page
+│   │   ├── fuel.html         # Fuel service page
+│   │   ├── water.html        # Water service page
+│   │   ├── tanker.html       # Tanker service page
+│   │   ├── api.js            # API utility functions
+│   │   ├── script.js         # General JavaScript
+│   │   ├── css/              # CSS stylesheets
+│   │   └── pictures/         # Images
+│   │
+│   ├── Html/                 # Alternative HTML files
+│   └── css/                  # Alternative CSS files
+│
+├── start-server.ps1          # PowerShell startup script
+├── start-simple.bat         # Batch startup script
+├── start-instructions.md    # Setup instructions
+└── guide.me                 # This file
+```
+
+---
+
+## 4. Backend Server Detailed Explanation
+
+### 4.1 Main Server (server.js)
+
+The main server file contains all the functionality:
+
+#### Imports and Configuration
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const nodemailer = require('nodemailer');
+const path = require('path');
+```
+
+**What each library does:**
+
+| Library | Purpose |
+|---------|---------|
+| **express** | Web framework for building API and serving files |
+| **mongoose** | MongoDB ORM for database operations |
+| **cors** | Enables Cross-Origin Resource Sharing |
+| **bcryptjs** | Hashes passwords for security |
+| **jsonwebtoken** | Creates and verifies JWT tokens for authentication |
+| **nodemailer** | Sends emails (for OTP verification) |
+| **path** | Handles file paths |
+
+#### WhatsApp Client Setup
+```javascript
+// Lazy initialization of WhatsApp client
+let whatsapp = null;
+let whatsappReady = false;
+
+// Initialize WhatsApp Client (non-blocking)
+function initializeWhatsApp() {
+    const { Client, LocalAuth } = require('whatsapp-web.js');
+    
+    whatsapp = new Client({
+        authStrategy: new LocalAuth(),  // Saves session locally
+        puppeteer: {
+            args: ['--no-sandbox', '--disable-setuid-sandbox']
+        }
+    });
+
+    whatsapp.on('qr', (qr) => {
+        // QR code generated for scanning
+        require('qrcode-terminal').generate(qr, { small: true });
+        currentQRCode = qr;
+    });
+
+    whatsapp.on('ready', () => {
+        whatsappReady = true;
+    });
+
+    whatsapp.initialize();
+}
+```
+
+**How WhatsApp works:**
+1. Server creates a QR code when started
+2. User scans QR code with their WhatsApp
+3. Session is saved locally for future use
+4. OTPs can be sent via WhatsApp after connection
+
+#### Database Connection
+```javascript
+const MONGO_URI = "mongodb+srv://Mohammed-dbuser:Kingdice_2004@al-imdad-digital.ra1hh2r.mongodb.net/?appName=Al-Imdad-Digital";
+
+mongoose.connect(MONGO_URI)
+    .then(() => console.log("✅ Database Connected"))
+    .catch(err => console.log("❌ DB Error:", err.message));
+```
+
+**Connection String Explained:**
+- `mongodb+srv://` - Atlas connection protocol
+- `Mohammed-dbuser` - Database username
+- `Kingdice_2004` - Database password
+- `al-imdad-digital` - Cluster name
+- `ra1hh2r` - Database name
+
+#### Static Files Serving
+```javascript
+const frontendPath = path.join(__dirname, '..', 'Frontend', 'Gas');
+app.use(express.static(frontendPath));
+```
+
+This serves all HTML, CSS, JS, and image files from the Frontend/Gas directory.
+
+---
+
+## 5. API Endpoints Reference
+
+### 5.1 Authentication Routes
+
+#### POST /api/auth/register
+**Purpose:** Register a new user with OTP verification
+
+**Request Body:**
+```json
+{
+    "username": "john_doe",
+    "email": "john@example.com",
+    "phoneNumber": "966501234567",
+    "password": "mypassword123",
+    "verificationMethod": "email"  // or "whatsapp"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "تم إرسال رمز التحقق",
+    "method": "email",
+    "requiresVerification": true
+}
+```
+
+**How it works:**
+1. Validates that email/phone are not already registered
+2. Generates a 6-digit OTP
+3. Saves user data temporarily in `PendingRegistration` collection
+4. Sends OTP via Email or WhatsApp
+5. Returns success message
+
+---
+
+#### POST /api/auth/verify-registration
+**Purpose:** Verify OTP and create permanent user account
+
+**Request Body:**
+```json
+{
+    "email": "john@example.com",
+    "otp": "123456"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "تم إنشاء الحساب بنجاح",
+    "token": "eyJhbGciOiJIUzI1...",
+    "user": {
+        "id": "...",
+        "username": "john_doe",
+        "role": "user",
+        "email": "john@example.com"
+    }
+}
+```
+
+**How it works:**
+1. Finds pending registration by email and OTP
+2. Checks if OTP is not expired (10 minutes)
+3. Hashes password using bcrypt
+4. Creates user in `Users` collection
+5. Deletes pending registration
+6. Generates JWT token
+7. Returns token and user data
+
+---
+
+#### POST /api/auth/login
+**Purpose:** Authenticate user and get access token
+
+**Request Body:**
+```json
+{
+    "email": "john@example.com",
+    "password": "mypassword123"
+}
+```
+OR
+```json
+{
+    "username": "john_doe",
+    "password": "mypassword123"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "token": "eyJhbGciOiJIUzI1...",
+    "user": {
+        "id": "...",
+        "username": "john_doe",
+        "role": "user",
+        "email": "john@example.com"
+    }
+}
+```
+
+**How it works:**
+1. Finds user by email OR username (case insensitive)
+2. Compares password (supports both bcrypt hash and plain text)
+3. Generates JWT token with user ID and role
+4. Returns token and user data
+
+---
+
+#### POST /api/auth/forgot-password
+**Purpose:** Send OTP to reset password
+
+**Request Body:**
+```json
+{
+    "email": "john@example.com",
+    "method": "email"  // or "whatsapp"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "تم إرسال رمز التحقق إلى البريد الإلكتروني"
+}
+```
+
+---
+
+#### POST /api/auth/reset-password
+**Purpose:** Reset password with verified OTP
+
+**Request Body:**
+```json
+{
+    "email": "john@example.com",
+    "otp": "123456",
+    "newPassword": "newpassword123"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "تم إعادة تعيين كلمة المرور بنجاح"
+}
+```
+
+---
+
+### 5.2 Order Routes
+
+#### POST /api/orders
+**Purpose:** Create a new order
+
+**Request Body:**
+```json
+{
+    "userId": "...",
+    "customerName": "John Doe",
+    "phoneNumber": "966501234567",
+    "serviceType": "غاز",
+    "subtype": "منزلي",
+    "quantity": 1,
+    "address": " Riyadh, Saudi Arabia"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true
+}
+```
+
+---
+
+#### GET /api/orders
+**Purpose:** Get all orders (admin only or all for demo)
+
+**Response:**
+```json
+[
+    {
+        "_id": "...",
+        "customerName": "John Doe",
+        "phoneNumber": "966501234567",
+        "serviceType": "غاز",
+        "quantity": 1,
+        "address": "Riyadh",
+        "status": "قيد المعالجة",
+        "orderDate": "2024-01-01T00:00:00.000Z"
+    }
+]
+```
+
+---
+
+#### PATCH /api/orders/:id/status
+**Purpose:** Update order status
+
+**Request Body:**
+```json
+{
+    "status": "تم التوصيل"
+}
+```
+
+**Order Status Values:**
+- `قيد المعالجة` (Pending)
+- `قيد التوصيل` (Out for delivery)
+- `تم التوصيل` (Delivered)
+- `ملغي` (Cancelled)
+
+---
+
+### 5.3 Vendor Routes
+
+#### POST /api/vendor/register
+**Purpose:** Register as a vendor
+
+**Request Body:**
+```json
+{
+    "username": "gas_company",
+    "email": "vendor@example.com",
+    "phoneNumber": "966501234567",
+    "password": "vendorpass123",
+    "companyName": "شركة الغاز الذهبي",
+    "serviceType": "غاز",  // or "وقود", "غاز,وقود"
+    "vehicleType": "صهريج",  // or "اسطوانات", "كلاهما"
+    "licenseNumber": "ABC123",
+    "area": "الرياض"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "تم تقديم طلب التسجيل كبائع. يرجى انتظار التحقق من الإدارة.",
+    "vendor": {
+        "id": "...",
+        "username": "gas_company",
+        "companyName": "شركة الغاز الذهبي"
+    }
+}
+```
+
+**Note:** Vendor must be verified by admin before logging in.
+
+---
+
+#### POST /api/vendor/login
+**Purpose:** Vendor login
+
+**Request Body:**
+```json
+{
+    "email": "vendor@example.com",
+    "password": "vendorpass123"
+}
+```
+
+**Response:**
+```json
+{
+    "success": true,
+    "token": "eyJhbGciOiJIUzI1...",
+    "vendor": {
+        "id": "...",
+        "username": "gas_company",
+        "companyName": "شركة الغاز الذهبي",
+        "serviceType": "غاز",
+        "area": "الرياض",
+        "isAvailable": true,
+        "role": "vendor"
+    }
+}
+```
+
+---
+
+#### GET /api/vendor/orders
+**Purpose:** Get orders filtered by vendor's service type
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Response:**
+```json
+{
+    "success": true,
+    "orders": [...],
+    "vendorServiceType": "غاز"
+}
+```
+
+---
+
+### 5.4 Admin Routes
+
+#### GET /api/admin/stats
+**Purpose:** Get dashboard statistics
+
+**Headers:** `Authorization: Bearer <admin_token>`
+
+**Response:**
+```json
+{
+    "success": true,
+    "totalUsers": 100,
+    "totalOrders": 500,
+    "totalVendors": 20,
+    "todayOrders": 10,
+    "weekOrders": 50,
+    "monthOrders": 200
+}
+```
+
+---
+
+#### PATCH /api/admin/users/:id/toggle-status
+**Purpose:** Activate or deactivate a user account
+
+**Response:**
+```json
+{
+    "success": true,
+    "message": "تم تفعيل الحساب بنجاح",
+    "isActive": true
+}
+```
+
+---
+
+#### PUT /api/admin/verify-vendor/:id
+**Purpose:** Verify or unverify a vendor
+
+**Request Body:**
+```json
+{
+    "isVerified": true
+}
+```
+
+---
+
+### 5.5 WhatsApp Routes
+
+#### GET /api/whatsapp/status
+**Purpose:** Check WhatsApp connection status
+
+**Response:**
+```json
+{
+    "connected": true,
+    "qr": false
+}
+```
+
+---
+
+#### GET /api/whatsapp/qr-image
+**Purpose:** Get QR code as image for frontend display
+
+**Response:**
+```json
+{
+    "success": true,
+    "qrImage": "data:image/png;base64,..."
+}
+```
+
+---
+
+## 6. Database Schemas
+
+### 6.1 User Schema
+```javascript
+{
+    username: String,        // Required, unique
+    email: String,           // Required, unique
+    phoneNumber: String,
+    password: String,         // Hashed
+    role: String,             // 'user', 'admin', 'vendor'
+    isVerified: Boolean,      // Email verified
+    isActive: Boolean,        // Account enabled/disabled
+    resetPasswordOtp: String,
+    resetPasswordExpires: Date,
+    createdAt: Date
+}
+```
+
+### 6.2 Vendor Schema
+```javascript
+{
+    username: String,
+    email: String,
+    phoneNumber: String,
+    password: String,
+    companyName: String,
+    serviceType: String,     // 'غاز', 'وقود', 'غاز,وقود'
+    vehicleType: String,     // 'صهريج', 'اسطوانات', 'كلاهما'
+    licenseNumber: String,
+    area: String,
+    isAvailable: Boolean,
+    isActive: Boolean,
+    role: String,            // 'vendor'
+    isVerified: Boolean,      // Admin approved
+    resetPasswordOtp: String,
+    resetPasswordExpires: Date,
+    createdAt: Date
+}
+```
+
+### 6.3 Order Schema
+```javascript
+{
+    userId: ObjectId,        // Reference to User
+    customerName: String,
+    phoneNumber: String,
+    serviceType: String,     // 'غاز', 'وقود', 'مياه', 'صهريج'
+    subtype: String,
+    quantity: Number,
+    address: String,
+    status: String,          // 'قيد المعالجة', 'قيد التوصيل', 'تم التوصيل', 'ملغي'
+    orderDate: Date
+}
+```
+
+### 6.4 PendingRegistration Schema
+```javascript
+{
+    username: String,
+    email: String,
+    phoneNumber: String,
+    password: String,         // Plain text (temporary)
+    otp: String,
+    otpExpires: Date,
+    verificationMethod: String,  // 'email' or 'whatsapp'
+    createdAt: Date
+}
+```
+
+### 6.5 Notification Schema
+```javascript
+{
+    recipientId: ObjectId,
+    recipientRole: String,    // 'vendor' or 'admin'
+    title: String,
+    message: String,
+    type: String,            // 'info', 'success', 'warning', 'error'
+    relatedId: String,
+    isRead: Boolean,
+    createdAt: Date
+}
+```
+
+---
+
+## 7. Frontend Structure
+
+### 7.1 API Utility (api.js)
+
+The `api.js` file provides easy-to-use functions for all API calls:
+
+```javascript
+// Configuration
+const API_BASE_URL = 'http://127.0.0.1:5003';
+
+// Authentication
+authAPI.register(userData);
+authAPI.verifyRegistration(email, otp);
+authAPI.login(credentials);
+authAPI.forgotPassword(data);
+authAPI.resetPassword(data);
+
+// Orders
+ordersAPI.create(orderData);
+ordersAPI.getAll();
+ordersAPI.updateStatus(orderId, status);
+
+// Vendors
+vendorAPI.register(vendorData);
+vendorAPI.login(credentials);
+vendorAPI.getOrders();
+
+// Admin
+adminAPI.getUsers();
+adminAPI.getVendors();
+adminAPI.getStats();
+adminAPI.verifyVendor(vendorId, true);
+
+// WhatsApp
+whatsappAPI.getStatus();
+whatsappAPI.getQRImage();
+```
+
+### 7.2 Frontend Pages
+
+| Page | Purpose |
+|------|---------|
+| `index.html` | Landing page with service overview |
+| `login.html` | User login form |
+| `register.html` | User registration with OTP |
+| `dashboard.html` | User's orders and profile |
+| `gas.html` | Order gas cylinder |
+| `fuel.html` | Order fuel delivery |
+| `water.html` | Order water bottles |
+| `tanker.html` | Order water/fuel tanker |
+| `vendor-login.html` | Vendor login |
+| `vendor-register.html` | Vendor registration |
+| `vendor-dashboard.html` | Vendor order management |
+| `admin-login.html` | Admin login |
+| `admin-dashboard.html` | Admin management panel |
+| `forgot-password.html` | Password reset flow |
+| `whatsapp-connect.html` | WhatsApp QR code scanner |
+
+---
+
+## 8. Authentication Flow
+
+### 8.1 User Registration Flow
+```
+┌──────────────┐    ┌─────────────────┐    ┌──────────────┐
+│  User Fills │───▶│  Send OTP to    │───▶│  User Enters │
+│  Form        │    │  Email/WhatsApp│    │  OTP         │
+└──────────────┘    └─────────────────┘    └──────────────┘
+                                                  │
+                                                  ▼
+                                         ┌─────────────────┐
+                                         │  Verify OTP &   │
+                                         │  Create Account │
+                                         └─────────────────┘
+```
+
+### 8.2 Login Flow
+```
+┌──────────────┐    ┌─────────────────┐    ┌──────────────┐
+│  User Enters │───▶│  Find User &   │───▶│  Return JWT  │
+│  Credentials │    │  Verify Password│    │  Token       │
+└──────────────┘    └─────────────────┘    └──────────────┘
+```
+
+### 8.3 JWT Token Structure
+```javascript
+// Token payload (decoded)
+{
+    id: "user_id_here",
+    role: "user"  // or "admin" or "vendor"
+}
+```
+
+The token is sent in requests header:
+```
+Authorization: Bearer eyJhbGciOiJIUzI1...
+```
+
+---
+
+## 9. Features Explained
+
+### 9.1 OTP Verification System
+The system supports two OTP methods:
+
+**Email OTP:**
+1. User registers with email
+2. Server generates 6-digit OTP
+3. Nodemailer sends email with OTP
+4. User enters OTP to verify
+5. Account created after verification
+
+**WhatsApp OTP:**
+1. User registers with phone number
+2. Server generates 6-digit OTP
+3. WhatsApp client sends message with OTP
+4. User enters OTP to verify
+5. Account created after verification
+
+### 9.2 Vendor Approval System
+```
+┌──────────────┐    ┌─────────────────┐    ┌──────────────┐
+│  Vendor      │───▶│  Admin Reviews  │───▶│  Vendor Can  │
+│  Registers   │    │  Application    │    │  Login       │
+└──────────────┘    └─────────────────┘    └──────────────┘
+```
+
+Vendors cannot login until `isVerified` is set to `true` by admin.
+
+### 9.3 Order Processing Flow
+```
+┌──────────────┐    ┌─────────────────┐    ┌──────────────┐
+│  Customer   │───▶│  Order Created  │───▶│  Vendor      │
+│  Places     │    │  in Database    │    │  Notified    │
+│  Order      │    └─────────────────┘    └──────────────┘
+└──────────────┘                               │
+                                                ▼
+                                         ┌─────────────────┐
+                                         │  Admin/Vendor  │
+                                         │  Updates Status│
+                                         └─────────────────┘
+```
+
+### 9.4 Account Status Control
+Both users and vendors have an `isActive` flag that can be toggled by admin to ban/unban accounts without deleting them.
+
+---
+
+## 10. How to Use Each Feature
+
+### 10.1 Starting the Server
+
+**Option 1: PowerShell (Recommended)**
+```powershell
+# Run the PowerShell script
+.\start-server.ps1
+```
+
+**Option 2: Command Prompt**
+```cmd
+cd backend
+node server.js
+```
+
+**Expected Output:**
+```
+✅ Database Connected
+✅ WhatsApp is connected and ready to send OTPs!
+🚀 Server on port 5003
+```
+
+### 10.2 Connecting WhatsApp for OTPs
+
+1. Start the server
+2. Open browser: `http://127.0.0.1:5003/whatsapp-connect.html`
+3. Scan QR code with WhatsApp on your phone
+4. Wait for "تم ربط واتساب بنجاح!" message
+
+### 10.3 Creating an Admin Account
+
+The first time you run the server:
+
+```bash
+# Call the setup endpoint
+curl -X POST http://127.0.0.1:5003/api/setup/create-admin
+```
+
+**Default Admin Credentials:**
+- Username: `admin114`
+- Email: `admin@energydrop.com`
+- Password: `younis&mohammed04`
+
+### 10.4 User Registration
+
+1. Open `http://127.0.0.1:5003/register.html`
+2. Fill in username, email, phone, password
+3. Click "إرسال رمز التحقق"
+4. Check email/WhatsApp for OTP
+5. Enter 6-digit OTP
+6. Account created and auto-login
+
+### 10.5 Vendor Registration
+
+1. Open `http://127.0.0.1:5003/vendor-register.html`
+2. Fill in company details
+3. Submit registration
+4. Wait for admin approval
+5. After approval, login at `/vendor-login.html`
+
+### 10.6 Placing an Order
+
+1. Login as user
+2. Navigate to service page (gas.html, fuel.html, etc.)
+3. Fill order form
+4. Submit order
+5. Order appears in dashboard
+
+### 10.7 Managing Orders (Vendor)
+
+1. Login at `/vendor-login.html`
+2. View orders filtered by service type
+3. Update order status
+
+### 10.8 Admin Dashboard
+
+1. Login at `/admin-login.html`
+2. View statistics
+3. Manage users (activate/deactivate)
+4. Verify vendors
+5. View all orders
+6. Generate reports
+
+---
+
+## 11. Setup and Installation
+
+### 11.1 Prerequisites
+- Node.js (v14 or higher)
+- MongoDB Atlas account (or local MongoDB)
+- Gmail account (for sending OTPs)
+
+### 11.2 Environment Variables (.env)
+
+Create a `.env` file in the backend folder:
+
+```env
+# MongoDB Connection (already configured)
+MONGO_URI=mongodb+srv://Mohammed-dbuser:Kingdice_2004@al-imdad-digital.ra1hh2r.mongodb.net/?appName=Al-Imdad-Digital
+
+# JWT Secret (change this!)
+JWT_SECRET=your_secret_key_here
+
+# Email Configuration (for OTP)
+EMAIL_USER=your_email@gmail.com
+EMAIL_PASS=your_app_password
+```
+
+### 11.3 Installing Dependencies
+
+```bash
+cd backend
+npm install
+```
+
+### 11.4 Running the Server
+
+```bash
+npm start
+```
+
+Or use the provided scripts:
+- Windows: `.\start-server.ps1` or `start-simple.bat`
+- Manual: `node server.js`
+
+---
+
+## 12. Troubleshooting
+
+### Common Issues and Solutions
+
+#### Issue: "WhatsApp QR code not showing"
+**Solution:**
+1. Make sure server is running: `node server.js`
+2. Check console for errors
+3. Go to `/whatsapp-connect.html` and click refresh
+
+#### Issue: "WhatsApp not sending OTPs"
+**Solution:**
+1. Go to `/whatsapp-connect.html`
+2. Verify WhatsApp is linked (shows "تم ربط واتساب بنجاح!")
+3. Check server console for errors
+4. Ensure phone number is in international format (966...)
+
+#### Issue: "MongoDB connection error"
+**Solution:**
+1. Check your internet connection
+2. Verify MongoDB Atlas credentials in `.env`
+3. Check if IP is whitelisted in Atlas
+
+#### Issue: "Port 5003 already in use"
+**Solution:**
+1. Find process using port: `netstat -ano | findstr 5003`
+2. Kill the process or use a different port
+
+#### Issue: "Email not sending"
+**Solution:**
+1. Use App Password instead of regular password in Gmail
+2. Enable 2-Factor Authentication on Gmail
+3. Generate App Password in Google Account settings
+
+### API Error Messages (Arabic)
+
+| Error | Meaning |
+|-------|---------|
+| `الإيميل أو رقم الهاتف مسجل مسبقاً` | Email or phone already registered |
+| `الإيميل غير موجود` | Email not found |
+| `رمز التحقق غير صحيح` | Invalid OTP |
+| `رمز التحقق منتهي الصلاحية` | OTP expired |
+| `غير مصرح` | Unauthorized |
+| `خطأ في السيرفر` | Server error |
+
+---
+
+## Technical Notes for Developers
+
+### File Loading Order
+1. Server starts and connects to MongoDB
+2. Initializes WhatsApp client (if enabled)
+3. Serves static files from `Frontend/Gas/`
+4. Listens for API requests on port 5003
+
+### Security Considerations
+- Passwords are hashed with bcrypt (10 rounds)
+- JWT tokens expire after 24 hours (default)
+- OTPs expire after 10 minutes
+- CORS is enabled for all origins (development only)
+
+### Extending the System
+To add new features:
+
+1. **Add new API route** in `server.js`:
+```javascript
+app.post('/api/new-feature', async (req, res) => {
+    // Your logic here
+});
+```
+
+2. **Add new frontend page** in `Frontend/Gas/`:
+```html
+<!-- new-feature.html -->
+<script src="api.js"></script>
+<script>
+    // Your client-side logic
+</script>
+```
+
+3. **Add new database field** in schema:
+```javascript
+const userSchema = new mongoose.Schema({
+    // existing fields
+    newField: String
+});
+```
+
+---
+
+## Contact and Support
+
+For technical support or questions:
+- Email: admin@energydrop.com
+- Phone: 050-123-4567
+- WhatsApp: 050-123-4567
+
+---
+
+**Document Version:** 1.0  
+**Last Updated:** 2024  
+**Project:** EnergyDrop (وصلني) - Gas Delivery Platform
+
